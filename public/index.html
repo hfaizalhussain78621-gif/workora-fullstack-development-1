@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Notes</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+    form { display: flex; gap: 8px; margin-bottom: 20px; }
+    input { flex: 1; padding: 10px; font-size: 15px; }
+    button { padding: 10px 16px; cursor: pointer; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #ddd; margin-bottom: 8px; border-radius: 6px; }
+    .meta { color: #666; font-size: 12px; }
+    .err { color: #b91c1c; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Quick Notes</h1>
+  <div id="err" class="err"></div>
+  <form id="noteForm">
+    <input id="noteInput" type="text" maxlength="500" placeholder="Write a note..." required />
+    <button type="submit">Add</button>
+  </form>
+  <ul id="notesList"></ul>
+
+  <script>
+    const errEl = document.getElementById('err');
+    const listEl = document.getElementById('notesList');
+    const form = document.getElementById('noteForm');
+    const input = document.getElementById('noteInput');
+
+    async function loadNotes() {
+      errEl.textContent = '';
+      const res = await fetch('/api/notes');
+      const data = await res.json();
+      listEl.innerHTML = '';
+      for (const n of data) {
+        const li = document.createElement('li');
+        li.innerHTML = `<div><div>${escapeHtml(n.text)}</div><div class="meta">${new Date(n.createdAt).toLocaleString()}</div></div>`;
+        const btn = document.createElement('button');
+        btn.textContent = 'Delete';
+        btn.onclick = () => deleteNote(n.id);
+        li.appendChild(btn);
+        listEl.appendChild(li);
+      }
+    }
+
+    async function deleteNote(id) {
+      const res = await fetch(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        errEl.textContent = d.error || 'Could not delete note.';
+        return;
+      }
+      loadNotes();
+    }
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: input.value })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        errEl.textContent = data.error || 'Could not save note.';
+        return;
+      }
+      input.value = '';
+      loadNotes();
+    };
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    loadNotes();
+  </script>
+</body>
+</html>
