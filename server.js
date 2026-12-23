@@ -15,7 +15,6 @@ app.use(express.json({ limit: '10kb' }));         // turns a JSON request body i
 app.use(express.static(path.join(__dirname, 'public')));   // sends index.html, app.js and style.css
 
 // GET /api/notes: every note, newest first.
-// This route is finished: use it as your example for the others.
 app.get('/api/notes', (req, res) => {
   const list = notes.all().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   res.json(list);
@@ -23,22 +22,44 @@ app.get('/api/notes', (req, res) => {
 
 // POST /api/notes: add a note. The browser sends { "text": "Call the plumber at 5" }.
 app.post('/api/notes', (req, res) => {
-  // TODO 1: check the text, save the note and answer 201 with it.
-  //   a. Read req.body?.text. Refuse it with 400 and { error: '...' } when it is not a string,
-  //      is empty once you trim() it, or is longer than MAX_LENGTH.
-  //   b. Make the note: an id from crypto.randomUUID(), the trimmed text, and createdAt as
-  //      new Date().toISOString().
-  //   c. Add it to notes.all(), store the list with notes.save(list), and answer
-  //      res.status(201).json(note).
-  res.status(501).json({ error: 'Not built yet: see TODO 1 in server.js' });
+  const rawText = req.body?.text;
+
+  if (typeof rawText !== 'string') {
+    return res.status(400).json({ error: 'Note text must be a string.' });
+  }
+
+  const text = rawText.trim();
+  if (!text) {
+    return res.status(400).json({ error: 'Note text cannot be empty.' });
+  }
+  if (text.length > MAX_LENGTH) {
+    return res.status(400).json({ error: `Note cannot be longer than ${MAX_LENGTH} characters.` });
+  }
+
+  const note = {
+    id: crypto.randomUUID(),
+    text,
+    createdAt: new Date().toISOString()
+  };
+
+  const list = notes.all();
+  list.push(note);
+  notes.save(list);
+
+  return res.status(201).json(note);
 });
 
 // DELETE /api/notes/:id: remove one note.
 app.delete('/api/notes/:id', (req, res) => {
-  // TODO 2: remove the note whose id is req.params.id.
-  //   Answer 404 with { error: '...' } when there is no such note. Otherwise save the list
-  //   without it and answer res.status(204).end(): 204 means "done, nothing to send back".
-  res.status(501).json({ error: 'Not built yet: see TODO 2 in server.js' });
+  const list = notes.all();
+  const next = list.filter((n) => n.id !== req.params.id);
+
+  if (next.length === list.length) {
+    return res.status(404).json({ error: 'Note not found.' });
+  }
+
+  notes.save(next);
+  return res.status(204).end();
 });
 
 // Any other /api address gets a JSON 404, so the page never receives HTML by mistake.
